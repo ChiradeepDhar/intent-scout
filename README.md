@@ -1,36 +1,77 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+﻿# IntentScout
 
-## Getting Started
+IntentScout is a B2B Reddit lead finder for SaaS founders and agencies. It monitors buyer-intent conversations, scores opportunities, and drafts helpful replies that a human can approve.
 
-First, run the development server:
+## Current Build
+
+This version is an advanced interactive MVP foundation with:
+
+- Monitor creation and pause/resume controls
+- Mock buyer-intent feed
+- Lead scoring, risk labels, and statuses
+- Reply copilot draft and copy action
+- Pipeline metrics and monetization plans
+- Mock API routes at `/api/leads` and `/api/monitors`
+- AI lead analysis route at `/api/ai/analyze-lead` with demo fallback
+- Environment template in `.env.example`
+- Supabase schema draft in `docs/SUPABASE_SCHEMA.md`
+- Product/deployment plan in `docs/PRODUCT_AND_DEPLOYMENT_PLAN.md`
+
+## Run Locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Build
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+```
 
-## Learn More
+## AI Setup
 
-To learn more about Next.js, take a look at the following resources:
+The app can deploy without AI credentials. In that mode, the reply copilot uses a deterministic demo fallback so clients can still try the workflow.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+For real AI scoring and reply drafting, set these environment variables locally and in Vercel:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+OPENAI_API_KEY=your_openai_api_key
+OPENAI_MODEL=gpt-5.5
+```
 
-## Deploy on Vercel
+OpenAI API access may have free or low-tier limits depending on the account. Keep billing limits set in the OpenAI dashboard before showing the app to many users.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## API Preview
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+curl http://localhost:3000/api/leads
+curl http://localhost:3000/api/monitors
+```
+
+Use the **AI draft** button in the reply copilot panel to call `/api/ai/analyze-lead`.
+
+## Deploy To Vercel
+
+From this folder:
+
+```bash
+vercel
+vercel --prod
+```
+
+If importing from the parent `B2B Reddit Saas` folder, set Vercel root directory to `intent-scout`.
+
+## Next Implementation Steps
+
+1. Create a Supabase project and apply the schema draft.
+2. Add authentication and default workspace creation.
+3. Replace mock state with database-backed monitors and leads.
+4. Add compliant Reddit ingestion.
+5. Add AI lead scoring and reply generation.
+6. Add Stripe billing and plan limits.
+7. Add Resend email digests.
+8. Add Slack alerts for Pro accounts.
