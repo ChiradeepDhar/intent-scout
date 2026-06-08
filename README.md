@@ -15,6 +15,7 @@ This version is an advanced interactive MVP foundation with:
 - Mock API routes at `/api/leads` and `/api/monitors`
 - AI lead analysis route at `/api/ai/analyze-lead` with demo fallback
 - Deployment health route at `/api/health`
+- Advanced demo scan, report, digest, and CSV export APIs
 - Environment template in `.env.example`
 - Supabase schema draft in `docs/SUPABASE_SCHEMA.md`
 - Product/deployment plan in `docs/PRODUCT_AND_DEPLOYMENT_PLAN.md`
@@ -53,9 +54,23 @@ OpenAI API access may have free or low-tier limits depending on the account. Kee
 curl http://localhost:3000/api/leads
 curl http://localhost:3000/api/monitors
 curl http://localhost:3000/api/health
+curl http://localhost:3000/api/reports/opportunity
+curl http://localhost:3000/api/alerts/daily-digest
+curl http://localhost:3000/api/exports/leads
 ```
 
 Use the **AI draft** button in the reply copilot panel to call `/api/ai/analyze-lead`.
+Use the **Generate demo scan** form to call `/api/demo-scans`.
+
+## Advanced Phase Structure
+
+- `src/lib/demo-scan.ts` builds prospect-specific demo scans.
+- `src/lib/env.ts` centralizes integration readiness checks.
+- `src/lib/text-utils.ts` keeps parsing and CSV escaping out of route handlers.
+- `src/app/api/demo-scans` generates demo monitor, lead, and report payloads.
+- `src/app/api/reports/opportunity` returns a client-ready opportunity report preview.
+- `src/app/api/alerts/daily-digest` returns or queues a daily digest preview.
+- `src/app/api/exports/leads` exports leads as CSV.
 
 ## Deploy To Vercel
 

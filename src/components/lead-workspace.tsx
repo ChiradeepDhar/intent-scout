@@ -23,10 +23,11 @@ import {
   Target,
   Users,
 } from "lucide-react";
+import type { DemoScanResult } from "@/lib/demo-scan";
 import { initialLeads, initialMonitors, launchTasks, plans } from "@/lib/mock-data";
 import { estimatePipelineValue, scoreLabel } from "@/lib/scoring";
 import type { LeadAiAnalysis } from "@/lib/ai-analysis";
-import type { Lead, LeadRisk, LeadStatus, Monitor, MonitorFrequency } from "@/lib/intent-types";
+import type { LeadRisk, LeadStatus, Monitor, MonitorFrequency } from "@/lib/intent-types";
 
 const filters = ["All", "Hot", "Reply-ready", "Low risk", "Converted"] as const;
 const statuses: LeadStatus[] = ["new", "reply-ready", "replied", "watching", "converted", "dismissed"];
@@ -90,14 +91,8 @@ function splitList(value: string) {
     .filter(Boolean);
 }
 
-function productNameFromUrl(value: string) {
-  try {
-    const url = new URL(value.includes("://") ? value : `https://${value}`);
-    const host = url.hostname.replace(/^www\./, "");
-    return host.split(".")[0] || "Your SaaS";
-  } catch {
-    return value.trim() || "Your SaaS";
-  }
+function isDemoScanResult(value: DemoScanResult | { error?: string }): value is DemoScanResult {
+  return "monitor" in value && "lead" in value && "report" in value;
 }
 
 export function LeadWorkspace() {
@@ -162,59 +157,30 @@ export function LeadWorkspace() {
     setDraft(emptyDraft);
   }
 
-  function runClientDemoScan(event: FormEvent<HTMLFormElement>) {
+  async function runClientDemoScan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setScanNotice("Generating scan...");
 
-    const productName = productNameFromUrl(clientProfile.productUrl);
-    const customer = clientProfile.customer.trim() || defaultClientProfile.customer;
-    const problem = clientProfile.problem.trim() || defaultClientProfile.problem;
-    const competitors = splitList(clientProfile.competitors);
-    const id = Date.now();
-    const primaryCompetitor = competitors[0] || "current tools";
-    const matchedTerms = [
-      `${primaryCompetitor} alternative`,
-      customer,
-      ...competitors.slice(0, 2),
-      problem.split(" ").slice(0, 4).join(" "),
-    ].filter(Boolean);
+    try {
+      const response = await fetch("/api/demo-scans", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(clientProfile),
+      });
+      const scan = (await response.json()) as DemoScanResult | { error?: string };
 
-    const nextMonitor: Monitor = {
-      id,
-      name: `${productName} buyer-intent scan`,
-      keywords: matchedTerms.slice(0, 4),
-      subreddits: ["r/SaaS", "r/startups", "r/marketing"],
-      competitors,
-      excludedTerms: ["hiring", "course", "meme"],
-      frequency: "instant",
-      active: true,
-      lastRun: "just now",
-      matchCount: 1,
-    };
+      if (!response.ok || !isDemoScanResult(scan)) {
+        throw new Error("error" in scan ? scan.error : "Demo scan failed.");
+      }
 
-    const nextLead: Lead = {
-      id: id + 1,
-      title: `Anyone found a better way to ${problem}?`,
-      subreddit: "r/SaaS",
-      url: "https://reddit.com/r/example/comments/client_demo",
-      author: "u/demo_buyer",
-      intent: competitors.length ? "Alternative search" : "Workflow problem",
-      score: 89,
-      status: "reply-ready",
-      age: "just now",
-      comments: 11,
-      upvotes: 24,
-      matched: matchedTerms.slice(0, 4),
-      summary: `${customer} is describing a workflow pain that maps directly to ${productName}'s positioning.`,
-      reply: `I would map the workflow first: where the signal appears, how quickly someone needs to act, and what a good lead looks like. If ${productName} is built for that exact use case, this is a good moment to share a practical checklist before mentioning the product.`,
-      followUp: `Ask which ${primaryCompetitor} limitation matters most: signal quality, speed, noise, or reply workflow.`,
-      value: "$79/mo fit",
-      risk: "low",
-    };
-
-    setMonitors((current) => [nextMonitor, ...current]);
-    setLeads((current) => [nextLead, ...current]);
-    setSelectedLeadId(nextLead.id);
-    setScanNotice(`${productName} scan added to the feed`);
+      setMonitors((current) => [scan.monitor, ...current]);
+      setLeads((current) => [scan.lead, ...current]);
+      setSelectedLeadId(scan.lead.id);
+      setScanNotice(`${scan.productName} scan added: ${scan.report.recommendedOffer}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Demo scan failed.";
+      setScanNotice(message);
+    }
   }
 
   async function copyReply() {
@@ -282,10 +248,14 @@ export function LeadWorkspace() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm transition hover:border-slate-400" title="Open alert settings">
+            <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm transition hover:border-slate-400" href="/api/alerts/daily-digest" title="Preview daily digest">
               <Bell size={16} aria-hidden="true" />
               Daily digest
-            </button>
+            </a>
+            <a className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm transition hover:border-slate-400" href="/api/exports/leads" title="Export lead CSV">
+              <ArrowUpRight size={16} aria-hidden="true" />
+              Export CSV
+            </a>
             <a className="inline-flex h-10 items-center gap-2 rounded-md bg-slate-950 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800" href="/api/leads" title="View mock leads API">
               <ArrowUpRight size={16} aria-hidden="true" />
               API preview
@@ -393,6 +363,16 @@ export function LeadWorkspace() {
                 Generate demo scan
               </button>
             </form>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <a className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-slate-400" href="/api/reports/opportunity">
+                <BarChart3 size={14} aria-hidden="true" />
+                Opportunity report
+              </a>
+              <a className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-slate-400" href="/api/health">
+                <ShieldCheck size={14} aria-hidden="true" />
+                Health check
+              </a>
+            </div>
           </section>
 
           <div className="grid gap-3 sm:grid-cols-4">
