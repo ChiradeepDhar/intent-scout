@@ -11,6 +11,7 @@ import {
   Clock3,
   Copy,
   Filter,
+  Globe2,
   MessageSquareText,
   PauseCircle,
   PlayCircle,
@@ -25,7 +26,7 @@ import {
 import { initialLeads, initialMonitors, launchTasks, plans } from "@/lib/mock-data";
 import { estimatePipelineValue, scoreLabel } from "@/lib/scoring";
 import type { LeadAiAnalysis } from "@/lib/ai-analysis";
-import type { LeadRisk, LeadStatus, Monitor, MonitorFrequency } from "@/lib/intent-types";
+import type { Lead, LeadRisk, LeadStatus, Monitor, MonitorFrequency } from "@/lib/intent-types";
 
 const filters = ["All", "Hot", "Reply-ready", "Low risk", "Converted"] as const;
 const statuses: LeadStatus[] = ["new", "reply-ready", "replied", "watching", "converted", "dismissed"];
@@ -40,12 +41,26 @@ type MonitorDraft = {
   frequency: MonitorFrequency;
 };
 
+type ClientProfileDraft = {
+  productUrl: string;
+  customer: string;
+  problem: string;
+  competitors: string;
+};
+
 const emptyDraft: MonitorDraft = {
   name: "",
   keywords: "",
   subreddits: "r/SaaS",
   competitors: "",
   frequency: "daily",
+};
+
+const defaultClientProfile: ClientProfileDraft = {
+  productUrl: "",
+  customer: "B2B SaaS founders",
+  problem: "find high-intent Reddit posts before competitors do",
+  competitors: "GummySearch, Syften",
 };
 
 function scoreTone(score: number) {
@@ -75,12 +90,24 @@ function splitList(value: string) {
     .filter(Boolean);
 }
 
+function productNameFromUrl(value: string) {
+  try {
+    const url = new URL(value.includes("://") ? value : `https://${value}`);
+    const host = url.hostname.replace(/^www\./, "");
+    return host.split(".")[0] || "Your SaaS";
+  } catch {
+    return value.trim() || "Your SaaS";
+  }
+}
+
 export function LeadWorkspace() {
   const [activeFilter, setActiveFilter] = useState<FilterValue>("All");
   const [leads, setLeads] = useState(initialLeads);
   const [monitors, setMonitors] = useState(initialMonitors);
   const [selectedLeadId, setSelectedLeadId] = useState(initialLeads[0]?.id ?? 0);
   const [draft, setDraft] = useState<MonitorDraft>(emptyDraft);
+  const [clientProfile, setClientProfile] = useState<ClientProfileDraft>(defaultClientProfile);
+  const [scanNotice, setScanNotice] = useState("Demo scan ready");
   const [copied, setCopied] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiNotice, setAiNotice] = useState("Ready for AI scoring");
@@ -133,6 +160,61 @@ export function LeadWorkspace() {
 
     setMonitors((current) => [nextMonitor, ...current]);
     setDraft(emptyDraft);
+  }
+
+  function runClientDemoScan(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const productName = productNameFromUrl(clientProfile.productUrl);
+    const customer = clientProfile.customer.trim() || defaultClientProfile.customer;
+    const problem = clientProfile.problem.trim() || defaultClientProfile.problem;
+    const competitors = splitList(clientProfile.competitors);
+    const id = Date.now();
+    const primaryCompetitor = competitors[0] || "current tools";
+    const matchedTerms = [
+      `${primaryCompetitor} alternative`,
+      customer,
+      ...competitors.slice(0, 2),
+      problem.split(" ").slice(0, 4).join(" "),
+    ].filter(Boolean);
+
+    const nextMonitor: Monitor = {
+      id,
+      name: `${productName} buyer-intent scan`,
+      keywords: matchedTerms.slice(0, 4),
+      subreddits: ["r/SaaS", "r/startups", "r/marketing"],
+      competitors,
+      excludedTerms: ["hiring", "course", "meme"],
+      frequency: "instant",
+      active: true,
+      lastRun: "just now",
+      matchCount: 1,
+    };
+
+    const nextLead: Lead = {
+      id: id + 1,
+      title: `Anyone found a better way to ${problem}?`,
+      subreddit: "r/SaaS",
+      url: "https://reddit.com/r/example/comments/client_demo",
+      author: "u/demo_buyer",
+      intent: competitors.length ? "Alternative search" : "Workflow problem",
+      score: 89,
+      status: "reply-ready",
+      age: "just now",
+      comments: 11,
+      upvotes: 24,
+      matched: matchedTerms.slice(0, 4),
+      summary: `${customer} is describing a workflow pain that maps directly to ${productName}'s positioning.`,
+      reply: `I would map the workflow first: where the signal appears, how quickly someone needs to act, and what a good lead looks like. If ${productName} is built for that exact use case, this is a good moment to share a practical checklist before mentioning the product.`,
+      followUp: `Ask which ${primaryCompetitor} limitation matters most: signal quality, speed, noise, or reply workflow.`,
+      value: "$79/mo fit",
+      risk: "low",
+    };
+
+    setMonitors((current) => [nextMonitor, ...current]);
+    setLeads((current) => [nextLead, ...current]);
+    setSelectedLeadId(nextLead.id);
+    setScanNotice(`${productName} scan added to the feed`);
   }
 
   async function copyReply() {
@@ -268,6 +350,51 @@ export function LeadWorkspace() {
         </aside>
 
         <section className="space-y-5">
+          <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-slate-950">Client demo scan</h2>
+                <p className="mt-1 text-sm text-slate-500">{scanNotice}</p>
+              </div>
+              <span className="inline-flex h-9 items-center gap-2 rounded-md bg-slate-100 px-3 text-xs font-semibold text-slate-700">
+                <Globe2 size={14} aria-hidden="true" />
+                Concierge-ready
+              </span>
+            </div>
+            <form className="mt-4 grid gap-3 lg:grid-cols-2" onSubmit={runClientDemoScan}>
+              <Field
+                label="Product URL"
+                value={clientProfile.productUrl}
+                placeholder="acmecrm.com"
+                onChange={(value) => setClientProfile((current) => ({ ...current, productUrl: value }))}
+              />
+              <Field
+                label="Target customer"
+                value={clientProfile.customer}
+                placeholder="B2B SaaS founders"
+                onChange={(value) => setClientProfile((current) => ({ ...current, customer: value }))}
+              />
+              <Field
+                label="Competitors"
+                value={clientProfile.competitors}
+                placeholder="GummySearch, Syften"
+                onChange={(value) => setClientProfile((current) => ({ ...current, competitors: value }))}
+              />
+              <div className="lg:col-span-2">
+                <TextArea
+                  label="Core problem"
+                  value={clientProfile.problem}
+                  placeholder="find high-intent Reddit posts before competitors do"
+                  onChange={(value) => setClientProfile((current) => ({ ...current, problem: value }))}
+                />
+              </div>
+              <button className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-slate-950 px-3 text-sm font-semibold text-white hover:bg-slate-800 lg:col-span-2" type="submit">
+                <Sparkles size={15} aria-hidden="true" />
+                Generate demo scan
+              </button>
+            </form>
+          </section>
+
           <div className="grid gap-3 sm:grid-cols-4">
             <Metric icon={<Target size={17} />} label="Hot leads" value={String(hotLeads)} detail="score 85+" />
             <Metric icon={<MessageSquareText size={17} />} label="Ready drafts" value={String(replyDrafts)} detail="awaiting approval" />
@@ -440,6 +567,23 @@ function Field({ label, value, placeholder, onChange }: { label: string; value: 
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
         className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-slate-500"
+      />
+    </div>
+  );
+}
+
+function TextArea({ label, value, placeholder, onChange }: { label: string; value: string; placeholder: string; onChange: (value: string) => void }) {
+  const id = label.toLowerCase().replaceAll(" ", "-");
+
+  return (
+    <div>
+      <label className="block text-xs font-medium text-slate-500" htmlFor={id}>{label}</label>
+      <textarea
+        id={id}
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+        className="mt-1 min-h-20 w-full resize-y rounded-md border border-slate-300 bg-white px-3 py-2 text-sm leading-6 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-slate-500"
       />
     </div>
   );

@@ -9,6 +9,7 @@ This version is an advanced interactive MVP foundation with:
 - Monitor creation and pause/resume controls
 - Mock buyer-intent feed
 - Lead scoring, risk labels, and statuses
+- Client demo scan for tailoring a monitor and lead to a prospect
 - Reply copilot draft and copy action
 - Pipeline metrics and monetization plans
 - Mock API routes at `/api/leads` and `/api/monitors`
