@@ -14,6 +14,7 @@ This version is an advanced interactive MVP foundation with:
 - Pipeline metrics and monetization plans
 - Mock API routes at `/api/leads` and `/api/monitors`
 - AI lead analysis route at `/api/ai/analyze-lead` with demo fallback
+- Deployment health route at `/api/health`
 - Environment template in `.env.example`
 - Supabase schema draft in `docs/SUPABASE_SCHEMA.md`
 - Product/deployment plan in `docs/PRODUCT_AND_DEPLOYMENT_PLAN.md`
@@ -51,6 +52,7 @@ OpenAI API access may have free or low-tier limits depending on the account. Kee
 ```bash
 curl http://localhost:3000/api/leads
 curl http://localhost:3000/api/monitors
+curl http://localhost:3000/api/health
 ```
 
 Use the **AI draft** button in the reply copilot panel to call `/api/ai/analyze-lead`.
